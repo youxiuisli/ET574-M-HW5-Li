@@ -2,6 +2,7 @@
 # wxPython main window for the Website Phishing Dataset Visualizer
 
 import wx
+import matplotlib.pyplot as plt
 from data_loader import load_data, count_results
 
 
@@ -25,12 +26,21 @@ class PhishingVisualizerApp(wx.Frame):
         # Status label
         self.status = wx.StaticText(self.panel, label="No dataset loaded yet.")
 
+        # Chart button
+        bar_btn = wx.Button(self.panel, label="Show Website Counts (Bar Chart)")
+        bar_btn.Bind(wx.EVT_BUTTON, self.on_bar_chart)
+
         # Layout
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.AddStretchSpacer(1)
         sizer.Add(title, 0, wx.ALIGN_CENTER | wx.ALL, 10)
         sizer.Add(open_btn, 0, wx.ALIGN_CENTER | wx.ALL, 10)
         sizer.Add(self.status, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+
+        hbox = wx.BoxSizer(wx.HORIZONTAL)     # chart buttons go side by side
+        hbox.Add(bar_btn, 0)
+        sizer.Add(hbox, 0, wx.ALIGN_CENTER | wx.ALL, 10)
+
         sizer.AddStretchSpacer(2)
         self.panel.SetSizer(sizer)
 
@@ -61,6 +71,36 @@ class PhishingVisualizerApp(wx.Frame):
             self.panel.Layout()     # re-center the label after its text changed
         except Exception as e:
             wx.MessageBox(f"Could not load file:\n{e}", "Error", wx.OK | wx.ICON_ERROR)
+
+    def on_bar_chart(self, _):
+        # The dataset must be loaded before drawing a chart
+        if self.df is None:
+            wx.MessageBox("Please open the phishing dataset first.", "No Data",
+                          wx.OK | wx.ICON_WARNING)
+            return
+
+        try:
+            counts = count_results(self.df)
+            labels = list(counts.keys())        # ['Legitimate', 'Suspicious', 'Phishing']
+            values = list(counts.values())      # [548, 103, 702]
+            colors = ['tab:green', 'tab:orange', 'tab:red']
+
+            plt.figure(figsize=(7.5, 5.0))
+            plt.bar(labels, values, color=colors, edgecolor='black')
+            plt.title("Website Phishing Dataset: Number of Websites by Result")
+            plt.xlabel("Result")
+            plt.ylabel("Number of Websites")
+            plt.grid(axis='y', linestyle='--', alpha=0.5)
+
+            # label each bar with its number
+            for x, v in zip(labels, values):
+                plt.text(x, v + 5, str(v), ha='center', va='bottom')
+
+            plt.tight_layout()
+            plt.savefig("bar_chart.png", bbox_inches="tight")   # save BEFORE show
+            plt.show()
+        except Exception as e:
+            wx.MessageBox(f"Could not draw the chart:\n{e}", "Error", wx.OK | wx.ICON_ERROR)
 
 
 if __name__ == "__main__":
